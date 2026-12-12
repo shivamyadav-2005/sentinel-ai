@@ -1,4 +1,4 @@
-﻿# SentinelAI Engineering Handbook
+# SentinelAI Engineering Handbook
 
 ## 1. Project Overview
 
@@ -1162,3 +1162,194 @@ Result: Successful production build.
 - Verify all changed files and ensure no generated database or build files are staged.
 - Commit and push the verified Day 5 milestone.
 - Continue with the next SentinelAI development milestone.
+
+
+
+## 31. Finding Lifecycle Management
+
+### 31.1 Objective
+
+Implement a persistent finding lifecycle workflow so users can track security findings from initial detection through review, investigation, and resolution.
+
+The feature uses the existing local SQLite persistence layer and mock S3 scan data. It does not require an AWS account or paid infrastructure.
+
+### 31.2 Finding Lifecycle States
+
+Implemented four lifecycle states:
+
+- OPEN
+- ACKNOWLEDGED
+- IN_PROGRESS
+- RESOLVED
+
+Allowed transitions:
+
+- OPEN -> ACKNOWLEDGED
+- ACKNOWLEDGED -> OPEN
+- ACKNOWLEDGED -> IN_PROGRESS
+- IN_PROGRESS -> OPEN
+- IN_PROGRESS -> ACKNOWLEDGED
+- IN_PROGRESS -> RESOLVED
+
+RESOLVED is a terminal state and cannot be reopened through the current transition workflow.
+
+### 31.3 Backend Architecture
+
+Implemented:
+
+- `backend/services/finding_lifecycle.py`
+- `backend/routes/findings.py`
+- `tests/test_finding_lifecycle.py`
+- `tests/test_finding_routes.py`
+
+The lifecycle service registers eligible scan findings, manages status transitions, and records audit events.
+
+WARNING findings are automatically registered. PASS findings are ignored.
+
+When a previously resolved finding is detected again in a subsequent scan, it can be reopened by the registration workflow.
+
+The existing scan response schema remains unchanged.
+
+### 31.4 API Endpoints
+
+Registered the Finding Lifecycle router in `backend/main.py`.
+
+Implemented:
+
+- `GET /findings/` - List tracked findings.
+- `GET /findings/{finding_id}` - Retrieve a finding and its audit history.
+- `PATCH /findings/{finding_id}/status` - Update finding status and record an audit event.
+
+The findings list supports an optional status filter.
+
+The status update request accepts:
+
+- `status` - Required lifecycle status.
+- `note` - Optional audit note, maximum 2,000 characters.
+
+### 31.5 Audit History
+
+Each lifecycle event records:
+
+- Event ID.
+- Previous status.
+- New status.
+- Audit note.
+- Creation timestamp.
+
+Initial registration creates an OPEN event.
+
+Subsequent status changes create additional audit events. This provides a chronological record of finding workflow activity.
+
+### 31.6 Frontend Integration
+
+Created:
+
+- `frontend/src/components/FindingLifecycle.jsx`
+- `frontend/src/components/FindingLifecycle.css`
+
+Updated `frontend/src/App.jsx` to integrate the lifecycle component.
+
+Implemented:
+
+- Lifecycle status summary cards.
+- Finding status filters.
+- Finding details and risk information.
+- Status transition controls.
+- Optional remediation/audit notes.
+- Audit history display.
+- Loading, error, and empty states.
+- Persistent status display after browser refresh.
+
+Existing Security Scanner, Analyst Mode, risk dashboard, JSON export, and Scan History and Comparison features were retained.
+
+### 31.7 CORS Configuration
+
+Updated `backend/main.py` to include PATCH in the allowed CORS methods.
+
+The local development frontend can now send status-update requests to the FastAPI backend.
+
+Allowed methods include:
+
+- GET
+- POST
+- PATCH
+- OPTIONS
+
+This resolved the browser preflight failure that initially returned HTTP 400 for OPTIONS requests.
+
+### 31.8 Manual Verification
+
+Verified locally using a mock S3 finding:
+
+- Finding ID: 1
+- Bucket: sentinelai-demo-bucket
+- Region: ap-south-1
+- Source: mock_data
+- Initial lifecycle status: OPEN
+- Prototype risk score: 90/100
+- Severity: HIGH
+
+Successfully tested:
+
+1. OPEN -> ACKNOWLEDGED
+2. ACKNOWLEDGED -> IN_PROGRESS
+3. IN_PROGRESS -> RESOLVED
+
+Verified that:
+
+- All four audit events appeared in chronological history.
+- Audit notes were saved.
+- The current status updated correctly.
+- The resolved state persisted after browser refresh.
+- Resolved findings displayed no further transition controls.
+
+These tests validate the local mock workflow, not a real AWS security remediation.
+
+### 31.9 Automated Testing
+
+Command:
+
+`python -m pytest`
+
+Final result:
+
+**118 passed, 0 failed, 1 non-blocking warning.**
+
+The warning is a Starlette deprecation notice concerning the installed `httpx` integration with `starlette.testclient`.
+
+Relevant test modules:
+
+- `tests/test_finding_lifecycle.py`
+- `tests/test_finding_routes.py`
+- `tests/test_main.py`
+
+### 31.10 Frontend Build Verification
+
+Command:
+
+`npm run build`
+
+Result: Successful Vite production build.
+
+- 20 modules transformed.
+- CSS bundle generated successfully.
+- JavaScript bundle generated successfully.
+- Zero build errors.
+
+### 31.11 Current Limitations
+
+- Findings originate from local mock scan data.
+- No live AWS resources are scanned or modified.
+- RESOLVED is terminal in the current status transition workflow.
+- Lifecycle status is separate from the scanner's PASS/WARNING result.
+- Risk scores remain prototype heuristics.
+- The lifecycle interface depends on the local FastAPI backend.
+
+### 31.12 Next Steps
+
+- Review the complete Git diff.
+- Verify all modified and newly created files.
+- Ensure SQLite databases, virtual environments, and generated build files are not staged.
+- Commit and push the verified Day 6 milestone.
+- Continue improving SentinelAI's security investigation and remediation workflows.

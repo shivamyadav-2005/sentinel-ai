@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import "./History.css";
+import FindingLifecycle from "./components/FindingLifecycle";
 
 const API_URL = "http://127.0.0.1:8000";
 
@@ -389,6 +390,9 @@ function App() {
           <a className="nav-link" href="#findings">
             <span>◈</span> Findings
           </a>
+          <a className="nav-link" href="#lifecycle">
+            <span>◎</span> Finding Lifecycle
+          </a>
           <a className="nav-link" href="#history">
             <span>↻</span> Scan History
           </a>
@@ -741,6 +745,8 @@ function App() {
             </>
           )}
         </section>
+
+        <FindingLifecycle />
 
         <section className="panel history-panel" id="history">
           <div className="panel-heading history-heading">

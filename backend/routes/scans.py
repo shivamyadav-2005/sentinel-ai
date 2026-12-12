@@ -15,6 +15,9 @@ from backend.services.s3_scanner import (
     analyze_bucket_policy,
     analyze_bucket_public_access,
 )
+from backend.services.finding_lifecycle import (
+    register_scan_findings,
+)
 
 router = APIRouter(prefix="/scans", tags=["Scans"])
 
@@ -183,7 +186,12 @@ def create_scan(request: ScanRequest) -> ScanResponse:
         source="mock_data",
         findings=findings,
     )
-
+    # Automatically register and refresh security findings.
+    lifecycle_result = register_scan_findings(
+        region=request.region,
+        source="mock_data",
+        findings=findings,
+    )
     return ScanResponse(
         message="Scan analysis completed using mock data",
         scan=request,

@@ -9,6 +9,7 @@ from backend.routes.health import router as health_router
 from backend.routes.scans import router as scans_router
 from backend.routes.analyst import router as analyst_router
 from backend.routes.history import router as history_router
+from backend.routes.findings import router as findings_router
 
 app = FastAPI(
     title=settings.app_name,
@@ -25,7 +26,7 @@ app.add_middleware(
         "http://127.0.0.1:5174",
     ],
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type", "Accept"],
 )
 
@@ -50,3 +51,4 @@ app.include_router(health_router)
 app.include_router(scans_router)
 app.include_router(analyst_router)
 app.include_router(history_router)
+app.include_router(findings_router)
