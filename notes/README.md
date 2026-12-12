@@ -987,3 +987,178 @@ Manual browser verification confirmed:
 - Review the final Git diff.
 - Commit and push the verified Day 4 changes.
 - Continue with the next SentinelAI development milestone.
+
+
+
+## 30. Scan History and Comparison
+
+### 30.1 Objective
+
+Implement persistent scan history and scan-to-scan comparison so users can review previously completed scans and identify changes in security findings and risk scores.
+
+This milestone uses a local SQLite database and mock S3 scan data. It does not require an AWS account or paid infrastructure.
+
+### 30.2 SQLite Persistence
+
+Created `backend/services/scan_history.py`.
+
+Implemented:
+- SQLite database initialization.
+- Automatic creation of the database directory.
+- Saving completed scan snapshots.
+- Listing historical scans, newest first.
+- Retrieving an individual scan by ID.
+- Storing findings as JSON.
+- Configurable database location through `SENTINELAI_DB_PATH`.
+
+Default database location:
+
+`data/sentinelai.db`
+
+The local database and generated data are excluded from Git through `.gitignore`.
+
+### 30.3 Scan API Integration
+
+Updated `backend/routes/scans.py`.
+
+After generating and prioritizing findings, the scan endpoint saves the completed scan with:
+- Scan name.
+- AWS region selected for the scan.
+- Data source (`mock_data`).
+- Creation timestamp.
+- Complete finding snapshot.
+
+The current implementation uses sample data and does not contact AWS.
+
+### 30.4 History API
+
+Created `backend/routes/history.py`.
+
+Implemented endpoints:
+
+- `GET /scans/history/` - List historical scans.
+- `GET /scans/history/{scan_id}` - Retrieve one scan.
+- `GET /scans/history/compare` - Compare two saved scans.
+
+The comparison endpoint validates that:
+- Both scan IDs are different.
+- Both records exist.
+- Both scans use the same region.
+- Both scans use the same data source.
+
+### 30.5 Scan Comparison Service
+
+Created `backend/services/scan_comparison.py`.
+
+Finding identity is matched using:
+- Bucket name.
+- Security check identifier.
+
+The comparison service identifies:
+
+1. New findings: Present in the newer scan but absent from the older scan.
+2. Resolved findings: Present in the older scan but absent from the newer scan.
+3. Unchanged findings: Present in both scans.
+4. Risk changes: Existing findings whose individual risk scores changed.
+
+It also calculates aggregate risk as the sum of individual finding risk scores.
+
+Important: Aggregate risk is not normalized to a 0-100 scale.
+
+### 30.6 Frontend Integration
+
+Updated `frontend/src/App.jsx` and created `frontend/src/History.css`.
+
+Implemented:
+- Scan History navigation.
+- Historical scan list.
+- Scan names, timestamps, regions, sources, and finding counts.
+- Older and newer scan selection.
+- Scan comparison controls.
+- New, resolved, and unchanged finding sections.
+- Individual finding risk changes.
+- Aggregate risk comparison and trend.
+- Loading, error, and empty states.
+- Automatic history loading and refresh after scans.
+
+The existing Security Scanner, Findings, JSON export, risk dashboard, and Analyst Mode are retained.
+
+### 30.7 CORS Configuration
+
+Updated `backend/main.py` to allow the local Vite development origins on ports 5173 and 5174.
+
+This allows the local React frontend to communicate with the FastAPI backend during development.
+
+### 30.8 Automated Testing
+
+Added:
+- `tests/test_scan_history.py`
+- `tests/test_scan_comparison.py`
+
+Updated `tests/test_main.py` to verify scan persistence.
+
+Tests cover:
+- Saving and retrieving scan snapshots.
+- Listing scans in newest-first order.
+- Missing scan handling.
+- History API responses.
+- New, resolved, and unchanged finding detection.
+- Individual risk score changes.
+- Aggregate risk calculations.
+- Invalid comparison requests.
+- Region validation.
+
+Final backend test result:
+
+**102 passed, 0 failed, 1 non-blocking warning.**
+
+### 30.9 Manual Verification
+
+Verified locally:
+- SQLite database initialization.
+- Scan persistence across backend restart.
+- Retrieval of two saved scan records.
+- Successful history API responses.
+- Successful scan comparison.
+- Frontend history loading.
+- Frontend comparison summary.
+- Detailed finding comparison sections.
+- CORS communication between frontend and backend.
+
+The two demonstration scans produced:
+- New findings: 0.
+- Resolved findings: 0.
+- Unchanged findings: 2.
+- Risk changes: 0.
+- Older aggregate score: 90.
+- Newer aggregate score: 90.
+- Aggregate score delta: 0.
+
+These results are expected because both scans use the same mock dataset. They verify the identical-snapshot comparison path, not every possible change scenario.
+
+### 30.10 Final Build Verification
+
+Command:
+
+`npm --prefix frontend run build`
+
+Result: Successful production build.
+
+- 18 modules transformed.
+- Build completed in 116 ms.
+
+### 30.11 Current Limitations
+
+- No live AWS scanning.
+- SQLite is currently a local development database.
+- Finding identity uses bucket name and check identifier.
+- Aggregate risk is a simple sum, not a normalized security score.
+- Comparison logic still needs a test scenario containing genuinely different snapshots.
+- Risk scoring remains prototype heuristic logic.
+
+### 30.12 Next Milestone
+
+- Review the complete Git diff.
+- Verify all changed files and ensure no generated database or build files are staged.
+- Commit and push the verified Day 5 milestone.
+- Continue with the next SentinelAI development milestone.

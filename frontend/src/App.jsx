@@ -1,6 +1,6 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
+import "./History.css";
 
 const API_URL = "http://127.0.0.1:8000";
 
@@ -85,10 +85,93 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [history, setHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [olderScanId, setOlderScanId] = useState("");
+  const [newerScanId, setNewerScanId] = useState("");
+  const [comparison, setComparison] = useState(null);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [comparisonError, setComparisonError] = useState("");
+
   const [analystQuestion, setAnalystQuestion] = useState("");
   const [analystMessages, setAnalystMessages] = useState([]);
   const [analystLoading, setAnalystLoading] = useState(false);
   const [analystError, setAnalystError] = useState("");
+
+  async function loadHistory() {
+    setHistoryLoading(true);
+    setHistoryError("");
+
+    try {
+      const response = await fetch(`${API_URL}/scans/history/`);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Unable to load scan history.");
+      }
+
+      const scans = data.scans ?? [];
+      setHistory(scans);
+      setOlderScanId((current) => {
+        if (current && scans.some((item) => String(item.id) === current)) return current;
+        return scans.length > 1 ? String(scans[1].id) : "";
+      });
+      setNewerScanId((current) => {
+        if (current && scans.some((item) => String(item.id) === current)) return current;
+        return scans.length > 0 ? String(scans[0].id) : "";
+      });
+    } catch (err) {
+      setHistoryError(
+        err instanceof TypeError
+          ? "Cannot connect to the API. Make sure the backend is running."
+          : err.message,
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadHistory();
+  }, []);
+
+  async function compareSelectedScans() {
+    if (!olderScanId || !newerScanId) return;
+
+    setComparisonLoading(true);
+    setComparisonError("");
+    setComparison(null);
+
+    try {
+      const params = new URLSearchParams({
+        older_scan_id: olderScanId,
+        newer_scan_id: newerScanId,
+      });
+      const response = await fetch(`${API_URL}/scans/history/compare?${params}`);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Unable to compare selected scans.");
+      }
+
+      setComparison(data);
+    } catch (err) {
+      setComparisonError(
+        err instanceof TypeError
+          ? "Cannot connect to the comparison API. Check that the backend is running."
+          : err.message,
+      );
+    } finally {
+      setComparisonLoading(false);
+    }
+  }
+
+  function formatDate(value) {
+    if (!value) return "Date unavailable";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  }
 
   async function runScan(event) {
     event.preventDefault();
@@ -122,6 +205,7 @@ function App() {
       }
 
       setScan(data);
+      await loadHistory();
     } catch (err) {
       setError(
         err instanceof TypeError
@@ -305,6 +389,9 @@ function App() {
           <a className="nav-link" href="#findings">
             <span>◈</span> Findings
           </a>
+          <a className="nav-link" href="#history">
+            <span>↻</span> Scan History
+          </a>
           <a className="nav-link" href="#analyst">
             <span>✧</span> Analyst Mode
           </a>
@@ -360,7 +447,7 @@ function App() {
               </div>
 
               <strong className="stat-value">
-                {scan ? card.count : "—"}
+                {scan ? card.count : "â€”"}
               </strong>
 
               <p className="muted">
@@ -571,7 +658,7 @@ function App() {
 
                         <td>
                           <strong>
-                            {finding.risk_score ?? "—"}/100
+                            {finding.risk_score ?? "â€”"}/100
                           </strong>
                           <small>Prototype score</small>
                         </td>
@@ -653,6 +740,288 @@ function App() {
               </p>
             </>
           )}
+        </section>
+
+        <section className="panel history-panel" id="history">
+          <div className="panel-heading history-heading">
+            <div>
+              <p className="eyebrow">PERSISTENT SCAN RECORDS</p>
+              <h2>Scan history &amp; comparison</h2>
+              <p>Review saved scan snapshots and identify security posture changes.</p>
+            </div>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={loadHistory}
+              disabled={historyLoading}
+            >
+              {historyLoading ? "Refreshing..." : "↻ Refresh history"}
+            </button>
+          </div>
+
+          {historyError && (
+            <div className="error-message history-error" role="alert">
+              <strong>History unavailable</strong>
+              <p>{historyError}</p>
+            </div>
+          )}
+
+          <div className="history-content">
+            <div className="history-list-heading">
+              <div>
+                <strong>Saved scans</strong>
+                <small>{history.length} scan{history.length === 1 ? "" : "s"} stored locally</small>
+              </div>
+              <span className="service-badge">SQLite · Local</span>
+            </div>
+
+            {historyLoading && history.length === 0 ? (
+              <div className="history-empty">Loading saved scans...</div>
+            ) : history.length === 0 ? (
+              <div className="history-empty">
+                <strong>No saved scans yet</strong>
+                <p>Run a security scan to create your first historical snapshot.</p>
+              </div>
+            ) : (
+              <div className="history-list">
+                {history.map((item) => (
+                  <article className="history-item" key={item.id}>
+                    <div className="history-item-main">
+                      <span className="history-id">SCAN #{item.id}</span>
+                      <strong>{item.scan_name}</strong>
+                      <small>{formatDate(item.created_at)}</small>
+                    </div>
+                    <div className="history-item-meta">
+                      <span>{item.region}</span>
+                      <span>{item.finding_count} findings</span>
+                      <span className="history-source">{item.source}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            <div className="comparison-divider" />
+
+            <div className="history-list-heading comparison-title">
+              <div>
+                <strong>Compare two scans</strong>
+                <small>Choose an older and a newer snapshot from the same region and source.</small>
+              </div>
+            </div>
+
+            <div className="comparison-controls">
+              <label>
+                Older scan
+                <select
+                  value={olderScanId}
+                  onChange={(event) => {
+                    setOlderScanId(event.target.value);
+                    setComparison(null);
+                    setComparisonError("");
+                  }}
+                  disabled={history.length < 2 || comparisonLoading}
+                >
+                  <option value="">Select older scan</option>
+                  {history.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      #{item.id} · {item.scan_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Newer scan
+                <select
+                  value={newerScanId}
+                  onChange={(event) => {
+                    setNewerScanId(event.target.value);
+                    setComparison(null);
+                    setComparisonError("");
+                  }}
+                  disabled={history.length < 2 || comparisonLoading}
+                >
+                  <option value="">Select newer scan</option>
+                  {history.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      #{item.id} · {item.scan_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="primary-button comparison-button"
+                type="button"
+                onClick={compareSelectedScans}
+                disabled={history.length < 2 || !olderScanId || !newerScanId || olderScanId === newerScanId || comparisonLoading}
+              >
+                {comparisonLoading ? "Comparing..." : "Compare scans →"}
+              </button>
+            </div>
+
+            {history.length < 2 && (
+              <p className="comparison-hint">At least two saved scans are required for comparison.</p>
+            )}
+            {comparisonError && (
+              <div className="error-message" role="alert">
+                <strong>Comparison failed</strong>
+                <p>{comparisonError}</p>
+              </div>
+            )}
+
+            {comparison && (
+              <div className="comparison-results">
+                <div className="comparison-result-heading">
+                  <div>
+                    <strong>{comparison.older_scan.scan_name}</strong>
+                    <small>Compared with {comparison.newer_scan.scan_name}</small>
+                  </div>
+                  <span className={`trend-badge ${comparison.aggregate_risk.trend}`}>
+                    Risk {comparison.aggregate_risk.trend}
+                  </span>
+                </div>
+
+                <div className="comparison-stats">
+                  <div className="comparison-stat new-stat">
+                    <span>NEW FINDINGS</span>
+                    <strong>{comparison.summary.new_findings}</strong>
+                  </div>
+                  <div className="comparison-stat resolved-stat">
+                    <span>RESOLVED</span>
+                    <strong>{comparison.summary.resolved_findings}</strong>
+                  </div>
+                  <div className="comparison-stat unchanged-stat">
+                    <span>UNCHANGED</span>
+                    <strong>{comparison.summary.unchanged_findings}</strong>
+                  </div>
+                  <div className="comparison-stat changed-stat">
+                    <span>RISK CHANGES</span>
+                    <strong>{comparison.summary.risk_changes}</strong>
+                  </div>
+                </div>
+
+                <div className="aggregate-risk-row">
+                  <div>
+                    <small>OLDER AGGREGATE SCORE</small>
+                    <strong>{comparison.aggregate_risk.older_total_score}</strong>
+                  </div>
+                  <span className="aggregate-arrow">→</span>
+                  <div>
+                    <small>NEWER AGGREGATE SCORE</small>
+                    <strong>{comparison.aggregate_risk.newer_total_score}</strong>
+                  </div>
+                  <div className="aggregate-delta">
+                    <small>SCORE DELTA</small>
+                    <strong>{comparison.aggregate_risk.score_delta > 0 ? "+" : ""}{comparison.aggregate_risk.score_delta}</strong>
+                  </div>
+                </div>
+
+                <div className="comparison-detail-grid">
+                  <section className="comparison-detail-section">
+                    <h3>
+                      New findings
+                      <span className="comparison-detail-count">{comparison.new_findings.length}</span>
+                    </h3>
+                    {comparison.new_findings.length === 0 ? (
+                      <p className="comparison-detail-empty">No new findings were introduced in the newer scan.</p>
+                    ) : (
+                      comparison.new_findings.map((finding, index) => (
+                        <article className="comparison-finding-card" key={`new-${finding.bucket_name}-${finding.check}-${index}`}>
+                          <div className="comparison-finding-top">
+                            <div className="comparison-finding-title">{finding.check.replaceAll("_", " ")}</div>
+                            <RiskBadge level={finding.risk_level} />
+                          </div>
+                          <div className="comparison-finding-bucket">{finding.bucket_name}</div>
+                          <p className="comparison-finding-message">{finding.message}</p>
+                          <div className="comparison-finding-meta">
+                            <span>Status: {finding.status}</span>
+                            <span>Risk score: {finding.risk_score ?? "N/A"}</span>
+                          </div>
+                        </article>
+                      ))
+                    )}
+                  </section>
+
+                  <section className="comparison-detail-section">
+                    <h3>
+                      Resolved findings
+                      <span className="comparison-detail-count">{comparison.resolved_findings.length}</span>
+                    </h3>
+                    {comparison.resolved_findings.length === 0 ? (
+                      <p className="comparison-detail-empty">No previous findings were absent from the newer scan.</p>
+                    ) : (
+                      comparison.resolved_findings.map((finding, index) => (
+                        <article className="comparison-finding-card" key={`resolved-${finding.bucket_name}-${finding.check}-${index}`}>
+                          <div className="comparison-finding-top">
+                            <div className="comparison-finding-title">{finding.check.replaceAll("_", " ")}</div>
+                            <RiskBadge level={finding.risk_level} />
+                          </div>
+                          <div className="comparison-finding-bucket">{finding.bucket_name}</div>
+                          <p className="comparison-finding-message">{finding.message}</p>
+                          <div className="comparison-finding-meta">
+                            <span>Previous status: {finding.status}</span>
+                            <span>Previous risk score: {finding.risk_score ?? "N/A"}</span>
+                          </div>
+                        </article>
+                      ))
+                    )}
+                  </section>
+
+                  <section className="comparison-detail-section">
+                    <h3>
+                      Unchanged findings
+                      <span className="comparison-detail-count">{comparison.unchanged_findings.length}</span>
+                    </h3>
+                    {comparison.unchanged_findings.length === 0 ? (
+                      <p className="comparison-detail-empty">No findings remained unchanged between these scans.</p>
+                    ) : (
+                      comparison.unchanged_findings.map((item, index) => (
+                        <article className="comparison-finding-card" key={`unchanged-${item.identity.bucket_name}-${item.identity.check}-${index}`}>
+                          <div className="comparison-finding-top">
+                            <div className="comparison-finding-title">{item.identity.check.replaceAll("_", " ")}</div>
+                            <RiskBadge level={item.finding.risk_level} />
+                          </div>
+                          <div className="comparison-finding-bucket">{item.identity.bucket_name}</div>
+                          <p className="comparison-finding-message">{item.finding.message}</p>
+                          <div className="comparison-finding-meta">
+                            <span>Older score: {item.older_risk_score}</span>
+                            <span>Newer score: {item.newer_risk_score}</span>
+                            <span className="comparison-risk-delta">Delta: {item.risk_score_delta > 0 ? "+" : ""}{item.risk_score_delta}</span>
+                          </div>
+                        </article>
+                      ))
+                    )}
+                  </section>
+
+                  <section className="comparison-detail-section">
+                    <h3>
+                      Finding-level risk changes
+                      <span className="comparison-detail-count">{comparison.risk_changes.length}</span>
+                    </h3>
+                    {comparison.risk_changes.length === 0 ? (
+                      <p className="comparison-detail-empty">No individual finding risk scores changed between these scans.</p>
+                    ) : (
+                      comparison.risk_changes.map((item, index) => (
+                        <article className="comparison-finding-card" key={`risk-${item.bucket_name}-${item.check}-${index}`}>
+                          <div className="comparison-finding-title">{item.check.replaceAll("_", " ")}</div>
+                          <div className="comparison-finding-bucket">{item.bucket_name}</div>
+                          <div className="comparison-finding-meta">
+                            <span>Older score: {item.older_risk_score}</span>
+                            <span>Newer score: {item.newer_risk_score}</span>
+                            <span className="comparison-risk-delta">Delta: {item.risk_score_delta > 0 ? "+" : ""}{item.risk_score_delta}</span>
+                          </div>
+                        </article>
+                      ))
+                    )}
+                  </section>
+                </div>
+
+                <p className="comparison-disclaimer">
+                  Aggregate risk is the sum of finding scores and is not normalized to 0–100. Finding identity is matched by bucket name and check. These comparisons use the stored scan data and do not represent a live AWS assessment.
+                </p>
+              </div>
+            )}
+          </div>
         </section>
 
         <section className="panel" id="analyst" style={{ marginTop: "24px" }}>

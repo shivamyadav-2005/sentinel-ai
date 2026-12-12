@@ -5,6 +5,7 @@ from fastapi import APIRouter
 
 from backend.schemas import ScanRequest, ScanResponse
 from backend.services.risk_scoring import calculate_risk_score
+from backend.services.scan_history import save_scan
 from backend.services.s3_mock_data import (
     get_mock_bucket_name,
     get_mock_bucket_policy,
@@ -42,7 +43,7 @@ def add_remediation_guidance(
                 "Review bucket policies, access point policies, and "
                 "other applicable permissions separately.",
                 "Verify the settings in the intended AWS account during "
-                "a real audit."
+                "a real audit.",
             ]
         else:
             explanation = (
@@ -59,7 +60,7 @@ def add_remediation_guidance(
                 "public-access protections.",
                 "Review bucket policies, access point policies, and "
                 "object permissions.",
-                "Verify the configuration in the correct AWS account."
+                "Verify the configuration in the correct AWS account.",
             ]
 
     elif check == "s3_bucket_policy":
@@ -85,7 +86,7 @@ def add_remediation_guidance(
                 "that requires access.",
                 "Review S3 Block Public Access settings where appropriate.",
                 "Test the intended access and validate the final policy "
-                "before deploying changes."
+                "before deploying changes.",
             ]
         else:
             explanation = (
@@ -102,7 +103,7 @@ def add_remediation_guidance(
                 "Check identity policies, access point policies, and "
                 "other applicable access controls.",
                 "Verify effective permissions in AWS before treating "
-                "the bucket as secure."
+                "the bucket as secure.",
             ]
 
     else:
@@ -115,7 +116,7 @@ def add_remediation_guidance(
         )
         remediation = [
             "Inspect the finding and the relevant configuration.",
-            "Verify the result against the actual cloud environment."
+            "Verify the result against the actual cloud environment.",
         ]
 
     return {
@@ -173,6 +174,14 @@ def create_scan(request: ScanRequest) -> ScanResponse:
     findings.sort(
         key=lambda finding: finding["risk_score"],
         reverse=True,
+    )
+
+    # Save the completed scan to local SQLite history.
+    save_scan(
+        scan_name=request.scan_name,
+        region=request.region,
+        source="mock_data",
+        findings=findings,
     )
 
     return ScanResponse(

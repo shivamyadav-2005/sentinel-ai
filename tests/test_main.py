@@ -1,4 +1,3 @@
-
 from fastapi import Request
 from fastapi.testclient import TestClient
 
@@ -65,7 +64,16 @@ def test_api_error_handler():
         ]
 
 
-def test_create_scan_accepts_valid_request():
+def test_create_scan_accepts_valid_request(
+    monkeypatch,
+    tmp_path,
+):
+    test_database = tmp_path / "test_scans.db"
+    monkeypatch.setenv(
+        "SENTINELAI_DB_PATH",
+        str(test_database),
+    )
+
     response = client.post(
         "/scans/",
         json={
@@ -106,6 +114,18 @@ def test_create_scan_accepts_valid_request():
             "INFO",
         ]
         assert finding["risk_explanation"].strip()
+
+    # Confirm that the completed scan was persisted.
+    history_response = client.get("/scans/history/")
+
+    assert history_response.status_code == 200
+
+    history_data = history_response.json()
+
+    assert history_data["total"] == 1
+    assert history_data["scans"][0]["scan_name"] == "Security Audit"
+    assert history_data["scans"][0]["source"] == "mock_data"
+    assert history_data["scans"][0]["finding_count"] == 2
 
 
 def test_create_scan_rejects_empty_region():
