@@ -85,8 +85,27 @@ def test_create_scan_accepts_valid_request():
     }
     assert data["source"] == "mock_data"
     assert len(data["findings"]) == 2
-    assert data["findings"][0]["status"] == "PASS"
-    assert data["findings"][1]["status"] == "WARNING"
+
+    # Highest-risk finding must appear first.
+    assert data["findings"][0]["status"] == "WARNING"
+    assert data["findings"][0]["risk_score"] == 90
+    assert data["findings"][0]["risk_level"] == "HIGH"
+
+    # The passing finding must appear after the warning.
+    assert data["findings"][1]["status"] == "PASS"
+    assert data["findings"][1]["risk_score"] == 0
+    assert data["findings"][1]["risk_level"] == "INFO"
+
+    # Every finding must include risk information.
+    for finding in data["findings"]:
+        assert 0 <= finding["risk_score"] <= 100
+        assert finding["risk_level"] in [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "INFO",
+        ]
+        assert finding["risk_explanation"].strip()
 
 
 def test_create_scan_rejects_empty_region():

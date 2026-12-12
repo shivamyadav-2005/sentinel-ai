@@ -105,11 +105,17 @@ def test_scan_finding_accepts_complete_guidance():
             "Review the policy.",
             "Verify effective permissions.",
         ],
+        risk_score=90,
+        risk_level="HIGH",
+        risk_explanation="Prototype risk score: 90/100.",
     )
 
     assert finding.explanation
     assert finding.potential_impact
     assert len(finding.remediation) == 2
+    assert finding.risk_score == 90
+    assert finding.risk_level == "HIGH"
+    assert finding.risk_explanation
 
 
 def test_scan_response_source_is_limited_to_mock_data():

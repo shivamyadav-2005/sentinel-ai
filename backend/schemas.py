@@ -37,6 +37,10 @@ class ScanFinding(BaseModel):
     potential_impact: str
     remediation: list[str] = Field(min_length=1)
 
+    risk_score: int = Field(ge=0, le=100)
+    risk_level: Literal["HIGH", "MEDIUM", "LOW", "INFO"]
+    risk_explanation: str
+
 
 class ScanResponse(BaseModel):
     message: str

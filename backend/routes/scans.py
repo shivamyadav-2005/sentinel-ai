@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from backend.schemas import ScanRequest, ScanResponse
+from backend.services.risk_scoring import calculate_risk_score
 from backend.services.s3_mock_data import (
     get_mock_bucket_name,
     get_mock_bucket_policy,
@@ -125,6 +126,21 @@ def add_remediation_guidance(
     }
 
 
+def add_risk_scoring(
+    finding: dict[str, Any],
+) -> dict[str, Any]:
+    """Attach a risk score and classification to a finding."""
+
+    risk = calculate_risk_score(finding)
+
+    return {
+        **finding,
+        "risk_score": risk["score"],
+        "risk_level": risk["level"],
+        "risk_explanation": risk["explanation"],
+    }
+
+
 @router.post("/", response_model=ScanResponse)
 def create_scan(request: ScanRequest) -> ScanResponse:
     # Local mock data only; no AWS API calls are made.
@@ -147,6 +163,17 @@ def create_scan(request: ScanRequest) -> ScanResponse:
         add_remediation_guidance(finding)
         for finding in raw_findings
     ]
+
+    findings = [
+        add_risk_scoring(finding)
+        for finding in findings
+    ]
+
+    # Highest risk score appears first.
+    findings.sort(
+        key=lambda finding: finding["risk_score"],
+        reverse=True,
+    )
 
     return ScanResponse(
         message="Scan analysis completed using mock data",

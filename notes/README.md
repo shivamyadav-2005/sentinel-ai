@@ -701,9 +701,6 @@ The endpoint continues to use local mock data. This change defines the API respo
 - Verify the generated OpenAPI documentation.
 - Commit and push the changes after checking Git status.
 
-
-@'
-
 ## 26. Finding Explanations and Remediation Guidance
 
 ### 26.1 Overview
@@ -755,7 +752,6 @@ The backend test suite was reported as passing after the remediation guidance ch
 - Commit and push the remediation guidance milestone.
 - Add dedicated tests for the new guidance fields.
 - Improve the findings table presentation and verify the exported JSON report.
-'@ | Add-Content notes\README.md
 
 
 ## 27. Automated Tests for Remediation Guidance
@@ -881,3 +877,113 @@ The following functionality has been manually verified:
 - Integration with an external AI model.
 - Secure AWS integration when credentials and infrastructure are available.
 
+
+## 29. Risk Scoring and Risk-Based Prioritization
+
+### 29.1 Objective
+
+Introduce a prototype risk-scoring engine that assigns a numerical risk score and risk level to each security finding.
+
+The objective is to help users prioritize findings instead of reviewing them in an arbitrary order.
+
+### 29.2 Risk Scoring Engine
+
+Created `backend/services/risk_scoring.py`.
+
+The scoring engine uses:
+- Severity base scores:
+  - HIGH: 80
+  - MEDIUM: 55
+  - LOW: 25
+  - INFO: 0
+- Status adjustments:
+  - WARNING: +10
+  - PASS: -20
+
+The final score is restricted to the range 0–100.
+
+Risk classification:
+- HIGH: 70–100
+- MEDIUM: 40–69
+- LOW: 1–39
+- INFO: 0
+
+Example:
+- HIGH + WARNING = 90 (HIGH)
+- MEDIUM + WARNING = 65 (MEDIUM)
+- INFO + PASS = 0 (INFO)
+
+These values are prototype heuristics, not validated industry risk ratings or probabilities.
+
+### 29.3 API Integration
+
+Updated:
+- `backend/routes/scans.py`
+- `backend/schemas.py`
+
+The scan route now:
+1. Generates the existing mock-data findings.
+2. Calculates a risk score for every finding.
+3. Adds `risk_score`, `risk_level`, and `risk_explanation`.
+4. Sorts findings by risk score in descending order.
+5. Returns the prioritized findings through the existing ScanResponse model.
+
+The ScanFinding schema validates the score range and permitted risk levels.
+
+### 29.4 Frontend Integration
+
+Updated `frontend/src/App.jsx`.
+
+Implemented:
+- Four risk summary cards: HIGH, MEDIUM, LOW, and INFO.
+- Risk scores and risk levels in the findings table.
+- Descending risk-priority presentation.
+- Risk explanations in finding details.
+- Risk score information in Analyst Mode responses.
+
+### 29.5 Verification
+
+Backend automated tests:
+
+Command:
+`python -m pytest`
+
+Result: **90 passed, 1 non-blocking warning.**
+
+Frontend production build:
+
+Command:
+`npm run build`
+
+Result: Successful Vite production build.
+
+Manual browser verification confirmed:
+- Dashboard risk counts: HIGH 1, MEDIUM 0, LOW 0, INFO 1.
+- S3 bucket policy finding: 90/100, HIGH.
+- S3 public-access-block finding: 0/100, INFO.
+- Findings are sorted by descending risk score.
+- Analyst Mode explains the wildcard-principal finding and its potential impact.
+
+### 29.6 Security Scope and Limitations
+
+- All scan findings still use local mock data.
+- No live AWS resources are accessed.
+- No AWS resources are modified.
+- Risk scores are heuristic indicators, not probabilities.
+- A wildcard principal alone does not prove that an S3 bucket is publicly accessible.
+- Effective AWS access requires consideration of policies, conditions, explicit denies, ACLs, access points, and other applicable controls.
+
+### 29.7 Files Changed
+
+- `backend/services/risk_scoring.py` – Existing scoring engine integrated into the scan workflow.
+- `backend/routes/scans.py` – Risk enrichment and prioritization.
+- `backend/schemas.py` – Risk fields and validation.
+- `frontend/src/App.jsx` – Risk dashboard and findings presentation.
+- `tests/test_main.py` – Scan prioritization assertions.
+- `tests/test_remediation_guidance.py` – Updated finding schema validation.
+
+### 29.8 Next Steps
+
+- Review the final Git diff.
+- Commit and push the verified Day 4 changes.
+- Continue with the next SentinelAI development milestone.

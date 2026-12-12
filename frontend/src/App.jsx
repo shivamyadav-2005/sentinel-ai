@@ -35,6 +35,49 @@ const suggestedQuestions = [
   "Summarize my latest scan.",
 ];
 
+const riskBadgeStyles = {
+  HIGH: {
+    background: "#3a202b",
+    border: "1px solid #713b4b",
+    color: "#ff9cab",
+  },
+  MEDIUM: {
+    background: "#332b1b",
+    border: "1px solid #6b572e",
+    color: "#f1d087",
+  },
+  LOW: {
+    background: "#1b3028",
+    border: "1px solid #2d5a49",
+    color: "#7ce0b7",
+  },
+  INFO: {
+    background: "#1c2a3e",
+    border: "1px solid #34465f",
+    color: "#9bc7ff",
+  },
+};
+
+function RiskBadge({ level }) {
+  const style = riskBadgeStyles[level] ?? riskBadgeStyles.INFO;
+
+  return (
+    <span
+      style={{
+        ...style,
+        display: "inline-block",
+        padding: "5px 8px",
+        borderRadius: "5px",
+        fontSize: "8px",
+        fontWeight: 700,
+        letterSpacing: "0.4px",
+      }}
+    >
+      {level ?? "INFO"}
+    </span>
+  );
+}
+
 function App() {
   const [region, setRegion] = useState("ap-south-1");
   const [scanName, setScanName] = useState("SentinelAI Security Audit");
@@ -92,6 +135,13 @@ function App() {
 
   const findings = scan?.findings ?? [];
 
+  const riskCounts = {
+    HIGH: findings.filter((finding) => finding.risk_level === "HIGH").length,
+    MEDIUM: findings.filter((finding) => finding.risk_level === "MEDIUM").length,
+    LOW: findings.filter((finding) => finding.risk_level === "LOW").length,
+    INFO: findings.filter((finding) => finding.risk_level === "INFO").length,
+  };
+
   const warningCount = findings.filter(
     (finding) => finding.status === "WARNING",
   ).length;
@@ -100,7 +150,7 @@ function App() {
     (finding) => finding.status === "PASS",
   ).length;
 
-  const highCount = findings.filter(
+  const highSeverityCount = findings.filter(
     (finding) => finding.severity === "HIGH",
   ).length;
 
@@ -159,7 +209,7 @@ function App() {
         },
         body: JSON.stringify({
           question: trimmedQuestion,
-          findings: findings,
+          findings,
         }),
       });
 
@@ -200,6 +250,37 @@ function App() {
     event.preventDefault();
     sendAnalystMessage(analystQuestion);
   }
+
+  const statCards = [
+    {
+      label: "HIGH RISK",
+      count: riskCounts.HIGH,
+      description: "Requires immediate review",
+      icon: "!",
+      color: "red",
+    },
+    {
+      label: "MEDIUM RISK",
+      count: riskCounts.MEDIUM,
+      description: "Requires attention",
+      icon: "!",
+      color: "amber",
+    },
+    {
+      label: "LOW RISK",
+      count: riskCounts.LOW,
+      description: "Lower-priority findings",
+      icon: "↓",
+      color: "green",
+    },
+    {
+      label: "INFO",
+      count: riskCounts.INFO,
+      description: "Informational findings",
+      icon: "i",
+      color: "purple",
+    },
+  ];
 
   return (
     <div className="app-shell">
@@ -260,6 +341,7 @@ function App() {
               place.
             </p>
           </div>
+
           <div className="scan-mode">
             <span className="mode-icon">◇</span>
             <span>
@@ -269,42 +351,23 @@ function App() {
           </div>
         </section>
 
-        <section className="stats-grid" aria-label="Scan statistics">
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>Total findings</span>
-              <span className="stat-icon purple">◈</span>
-            </div>
-            <strong className="stat-value">{scan ? findings.length : "—"}</strong>
-            <p>{scan ? "From the latest scan" : "Run a scan to begin"}</p>
-          </article>
+        <section className="stats-grid" aria-label="Risk overview">
+          {statCards.map((card) => (
+            <article className="stat-card" key={card.label}>
+              <div className="stat-top">
+                <span>{card.label}</span>
+                <span className={`stat-icon ${card.color}`}>{card.icon}</span>
+              </div>
 
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>High severity</span>
-              <span className="stat-icon red">!</span>
-            </div>
-            <strong className="stat-value">{scan ? highCount : "—"}</strong>
-            <p className="muted">Requires security review</p>
-          </article>
+              <strong className="stat-value">
+                {scan ? card.count : "—"}
+              </strong>
 
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>Warnings</span>
-              <span className="stat-icon amber">△</span>
-            </div>
-            <strong className="stat-value">{scan ? warningCount : "—"}</strong>
-            <p className="muted">Checks requiring attention</p>
-          </article>
-
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>Checks passed</span>
-              <span className="stat-icon green">✓</span>
-            </div>
-            <strong className="stat-value">{scan ? passedCount : "—"}</strong>
-            <p className="muted">Checks that passed</p>
-          </article>
+              <p className="muted">
+                {scan ? card.description : "Run a scan to begin"}
+              </p>
+            </article>
+          ))}
         </section>
 
         <section className="content-grid">
@@ -428,6 +491,7 @@ function App() {
                   : "Run a scan to populate the findings table."}
               </p>
             </div>
+
             <button
               className="secondary-button"
               type="button"
@@ -461,6 +525,7 @@ function App() {
                 </span>
                 <span>Region: {scan.scan.region}</span>
                 <span>Source: {scan.source}</span>
+                <span>Priority: Highest risk first</span>
               </div>
 
               <div className="table-wrap">
@@ -470,9 +535,12 @@ function App() {
                       <th>SECURITY CHECK</th>
                       <th>STATUS</th>
                       <th>SEVERITY</th>
+                      <th>RISK SCORE</th>
+                      <th>RISK LEVEL</th>
                       <th>MESSAGE &amp; GUIDANCE</th>
                     </tr>
                   </thead>
+
                   <tbody>
                     {findings.map((finding, index) => (
                       <tr key={`${finding.check}-${index}`}>
@@ -482,6 +550,7 @@ function App() {
                           </strong>
                           <small>{finding.bucket_name}</small>
                         </td>
+
                         <td>
                           <span
                             className={`result-badge ${
@@ -491,6 +560,7 @@ function App() {
                             {finding.status}
                           </span>
                         </td>
+
                         <td>
                           <span
                             className={`severity-badge ${finding.severity.toLowerCase()}`}
@@ -498,6 +568,18 @@ function App() {
                             {finding.severity}
                           </span>
                         </td>
+
+                        <td>
+                          <strong>
+                            {finding.risk_score ?? "—"}/100
+                          </strong>
+                          <small>Prototype score</small>
+                        </td>
+
+                        <td>
+                          <RiskBadge level={finding.risk_level} />
+                        </td>
+
                         <td className="message-cell">
                           <p>{finding.message}</p>
 
@@ -522,8 +604,14 @@ function App() {
                               <p>{finding.potential_impact}</p>
 
                               <h4 style={{ marginTop: "14px" }}>
+                                Risk calculation
+                              </h4>
+                              <p>{finding.risk_explanation}</p>
+
+                              <h4 style={{ marginTop: "14px" }}>
                                 Recommended remediation
                               </h4>
+
                               <ol style={{ paddingLeft: "22px" }}>
                                 {(finding.remediation ?? []).map(
                                   (step, stepIndex) => (
@@ -559,7 +647,9 @@ function App() {
 
               <p className="results-disclaimer">
                 These are mock-data results for development. They do not
-                confirm the security posture of any real AWS account.
+                confirm the security posture of any real AWS account. Risk
+                scores are prototype heuristics, not probabilities or
+                validated industry risk ratings.
               </p>
             </>
           )}
@@ -624,8 +714,8 @@ function App() {
                       <strong>SentinelAI Analyst</strong>
                       <p style={{ marginTop: "6px" }}>
                         Your latest scan has {findings.length} findings,
-                        including {highCount} HIGH severity findings. What
-                        would you like to understand?
+                        including {highSeverityCount} HIGH severity findings.
+                        What would you like to understand?
                       </p>
                     </div>
                   )}
@@ -657,70 +747,8 @@ function App() {
                           ? "You"
                           : "SentinelAI Analyst"}
                       </strong>
+
                       <p style={{ marginTop: "6px" }}>{message.content}</p>
-
-                      {message.role === "assistant" &&
-                        message.riskScore !== null &&
-                        message.riskScore !== undefined && (
-                          <div
-                            style={{
-                              marginTop: "12px",
-                              padding: "12px",
-                              borderRadius: "10px",
-                              border: "1px solid var(--border-color, #2d3748)",
-                              background: "rgba(127, 127, 127, 0.08)",
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                gap: "12px",
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              <strong>Finding risk score</strong>
-                              <span
-                                className={`severity-badge ${(message.riskLevel || "info").toLowerCase()}`}
-                              >
-                                {message.riskLevel || "INFO"}
-                              </span>
-                            </div>
-
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "baseline",
-                                gap: "5px",
-                                marginTop: "8px",
-                              }}
-                            >
-                              <strong style={{ fontSize: "1.7rem" }}>
-                                {message.riskScore}
-                              </strong>
-                              <span style={{ opacity: 0.7 }}>/ 100</span>
-                            </div>
-
-                            {message.riskExplanation && (
-                              <p style={{ marginTop: "8px", fontSize: "0.88rem" }}>
-                                {message.riskExplanation}
-                              </p>
-                            )}
-
-                            <p
-                              style={{
-                                marginTop: "8px",
-                                fontSize: "0.75rem",
-                                opacity: 0.7,
-                              }}
-                            >
-                              Prototype heuristic score based on severity and
-                              finding status; not a probability or validated
-                              industry risk rating.
-                            </p>
-                          </div>
-                        )}
 
                       {message.role === "assistant" && (
                         <div
@@ -730,10 +758,67 @@ function App() {
                             opacity: 0.75,
                           }}
                         >
-                          Priority: {message.priority} · Source:{" "}
-                          {message.source}
+                          Priority: {message.priority} · Source: {message.source}
                         </div>
                       )}
+
+                      {message.role === "assistant" &&
+                        message.riskScore !== null &&
+                        message.riskScore !== undefined && (
+                          <div
+                            style={{
+                              marginTop: "14px",
+                              padding: "13px",
+                              borderRadius: "9px",
+                              border: "1px solid #343b50",
+                              background: "#0d111b",
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                gap: "12px",
+                              }}
+                            >
+                              <strong>Finding risk score</strong>
+                              <RiskBadge level={message.riskLevel} />
+                            </div>
+
+                            <div
+                              style={{
+                                marginTop: "9px",
+                                fontSize: "24px",
+                                fontWeight: 700,
+                              }}
+                            >
+                              {message.riskScore}/100
+                            </div>
+
+                            <p
+                              style={{
+                                marginTop: "8px",
+                                fontSize: "0.85rem",
+                                opacity: 0.85,
+                              }}
+                            >
+                              {message.riskExplanation}
+                            </p>
+
+                            <p
+                              style={{
+                                marginTop: "9px",
+                                fontSize: "0.75rem",
+                                opacity: 0.65,
+                              }}
+                            >
+                              Prototype heuristic score based on severity and
+                              finding status; not a probability or validated
+                              industry risk rating.
+                            </p>
+                          </div>
+                        )}
                     </div>
                   ))}
 
@@ -755,6 +840,7 @@ function App() {
                   <strong style={{ display: "block", marginBottom: "10px" }}>
                     Suggested questions
                   </strong>
+
                   <div
                     style={{
                       display: "flex",
@@ -807,6 +893,7 @@ function App() {
                 disabled={!scan || analystLoading}
                 style={{ flex: "1 1 250px", minWidth: 0 }}
               />
+
               <button
                 className="primary-button"
                 type="submit"
