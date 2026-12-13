@@ -1353,3 +1353,232 @@ Result: Successful Vite production build.
 - Ensure SQLite databases, virtual environments, and generated build files are not staged.
 - Commit and push the verified Day 6 milestone.
 - Continue improving SentinelAI's security investigation and remediation workflows.
+
+---
+
+# Day 7 � Security Investigation Workspace
+
+## 32.1 Objective
+
+Build a local Security Investigation Workspace that allows analysts to investigate existing security findings, record classified notes, attach evidence records, track investigation status, and maintain an event timeline.
+
+The implementation uses local SQLite storage and the existing FastAPI backend.
+
+No live AWS resources are accessed or modified.
+
+## 32.2 Investigation Architecture
+
+The investigation workflow connects an existing finding to an investigation record.
+
+Each investigation contains:
+
+- Finding ID linking it to an existing security finding.
+- Investigation title and objective.
+- Current investigation status.
+- Analyst notes.
+- Evidence records.
+- Automatically generated timeline events.
+- Creation and update timestamps.
+
+The investigation system uses the existing database connection and database path configuration from `scan_history.py`.
+
+## 32.3 Database Tables
+
+Created four SQLite tables:
+
+1. `investigations`
+2. `investigation_evidence`
+3. `investigation_notes`
+4. `investigation_events`
+
+Relationships:
+
+- An investigation references `finding_lifecycle.id`.
+- Evidence records reference their investigation.
+- Analyst notes reference their investigation.
+- Timeline events reference their investigation.
+- Foreign-key cascade deletion is configured for dependent records.
+
+The existing finding lifecycle and scan history tables were retained.
+
+## 32.4 Investigation Status Lifecycle
+
+Supported statuses:
+
+- OPEN
+- IN_PROGRESS
+- COMPLETED
+
+Valid transitions:
+
+- OPEN -> IN_PROGRESS
+- IN_PROGRESS -> OPEN
+- IN_PROGRESS -> COMPLETED
+
+COMPLETED is terminal. Completed investigations cannot be reopened.
+
+Every successful status change updates the investigation timestamp and creates a timeline event.
+
+## 32.5 Analyst Record Classification
+
+Analyst notes and evidence support three classifications:
+
+- CONFIRMED_FACT
+- HYPOTHESIS
+- RECOMMENDATION
+
+These classifications distinguish verified observations from assumptions and proposed actions.
+
+Evidence source types:
+
+- MOCK
+- LOG
+- CONFIGURATION
+- OBSERVATION
+
+The MOCK source explicitly identifies development evidence that is not proof of a real security incident.
+
+## 32.6 Backend Implementation
+
+Created:
+
+- `backend/investigation_schemas.py`
+- `backend/services/investigation.py`
+- `backend/routes/investigations.py`
+
+Updated:
+
+- `backend/main.py`
+
+Pydantic schemas validate investigation creation, status updates, analyst notes, and evidence records.
+
+The service layer handles SQLite persistence, valid status transitions, and automatic timeline event creation.
+
+## 32.7 API Endpoints
+
+Implemented the following endpoints:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/investigations/` | List investigations |
+| POST | `/investigations/findings/{finding_id}` | Create investigation for a finding |
+| GET | `/investigations/{investigation_id}` | Retrieve investigation details |
+| PATCH | `/investigations/{investigation_id}/status` | Update investigation status |
+| POST | `/investigations/{investigation_id}/notes` | Add classified analyst note |
+| POST | `/investigations/{investigation_id}/evidence` | Add classified evidence |
+
+The listing endpoint also supports an optional `finding_id` filter.
+
+## 32.8 Frontend Implementation
+
+Created:
+
+- `frontend/src/components/InvestigationWorkspace.jsx`
+- `frontend/src/components/InvestigationWorkspace.css`
+
+Updated:
+
+- `frontend/src/App.jsx`
+
+Integrated the workspace into the existing SentinelAI sidebar and dashboard.
+
+Frontend functionality includes:
+
+- Investigation status summary cards.
+- Investigation creation linked to an existing finding.
+- Investigation listing and status filtering.
+- Investigation detail view.
+- Status transition controls.
+- Classified analyst note creation.
+- Evidence creation and source references.
+- Investigation timeline.
+- Loading, error, success, and empty states.
+- Local development mode notice.
+- Responsive layout.
+
+Existing Security Scanner, Finding Lifecycle, Scan History, and Analyst Mode components were retained.
+
+## 32.9 Manual Browser Verification
+
+Verified locally using the existing mock S3 Bucket Policy finding.
+
+Linked finding:
+
+- Finding ID: 1
+- Bucket: `sentinelai-demo-bucket`
+- Region: `ap-south-1`
+- Source: `mock_data`
+- Finding lifecycle status: RESOLVED
+
+Created investigation:
+
+- Investigation ID: 1
+- Title: Review S3 Bucket Wildcard Principal
+- Initial status: OPEN
+
+Successfully tested:
+
+1. Created an investigation linked to finding ID 1.
+2. Added a HYPOTHESIS analyst note.
+3. Added a HYPOTHESIS evidence record.
+4. Verified automatic timeline events for creation, note addition, and evidence addition.
+5. Changed status from OPEN to IN_PROGRESS.
+6. Verified the status-change event and transition note.
+7. Changed status from IN_PROGRESS to COMPLETED.
+8. Verified the completed state and terminal status behavior.
+9. Verified that analyst notes and evidence remained available after status changes.
+
+The linked finding remained RESOLVED throughout the investigation workflow.
+
+These tests validate the local mock investigation workflow, not a real AWS security incident or live evidence collection.
+
+## 32.10 Automated Backend Testing
+
+Added:
+
+- `tests/test_investigation.py`
+- `tests/test_investigation_routes.py`
+
+Final command:
+
+`python -m pytest`
+
+Result:
+
+**147 passed, 0 failed, 1 non-blocking warning.**
+
+The warning is a Starlette deprecation notice concerning the installed `httpx` integration with `starlette.testclient`.
+
+## 32.11 Frontend Build Verification
+
+Command:
+
+`npm --prefix frontend run build`
+
+Result: Successful Vite production build.
+
+- 22 modules transformed.
+- CSS bundle generated successfully.
+- JavaScript bundle generated successfully.
+- Zero build errors.
+
+`git diff --check` completed without whitespace errors. Git displayed a non-blocking LF/CRLF line-ending warning for `frontend/src/App.jsx`.
+
+## 32.12 Current Limitations
+
+- Investigation records are stored locally in SQLite.
+- Findings originate from local mock scan data.
+- MOCK evidence is not independently verified evidence.
+- No live AWS resources are scanned or modified.
+- The investigation workflow does not independently validate effective S3 permissions.
+- COMPLETED investigations cannot be reopened.
+- No external incident-management integrations are implemented.
+
+## 32.13 Next Steps
+
+- Review the complete Day 7 Git diff.
+- Verify handbook changes and all new files.
+- Ensure SQLite databases, virtual environments, and generated build files are not staged.
+- Stage only the intended Day 7 source, test, frontend, and documentation files.
+- Commit and push the verified Day 7 milestone.
+- Continue improving investigation analysis and evidence handling.
