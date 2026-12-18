@@ -3,6 +3,10 @@ import "./App.css";
 import "./History.css";
 import FindingLifecycle from "./components/FindingLifecycle";
 import InvestigationWorkspace from "./components/InvestigationWorkspace";
+import ResponseWorkspace from "./components/ResponseWorkspace";
+<a className="nav-link" href="#response">
+  <span>⚡</span> Response Workspace
+</a>
 
 const API_URL = "http://127.0.0.1:8000";
 
@@ -752,7 +756,7 @@ function App() {
 
         <FindingLifecycle />
         <InvestigationWorkspace />
-
+        <ResponseWorkspace />
         <section className="panel history-panel" id="history">
           <div className="panel-heading history-heading">
             <div>

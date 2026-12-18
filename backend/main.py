@@ -11,6 +11,7 @@ from backend.routes.analyst import router as analyst_router
 from backend.routes.history import router as history_router
 from backend.routes.findings import router as findings_router
 from backend.routes.investigations import router as investigations_router
+from backend.routes.response import router as response_router
 
 app = FastAPI(
     title=settings.app_name,
@@ -54,3 +55,4 @@ app.include_router(analyst_router)
 app.include_router(history_router)
 app.include_router(findings_router)
 app.include_router(investigations_router)
+app.include_router(response_router)
